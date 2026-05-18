@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.env
+.venv
+.pytest_cache/
+.kiro/
+
+# Logs
+logs/
+
+# Ignore massive generated datasets
+datasets/*.json
+datasets/task_*
+datasets/submission_*.md
+
+# Scratch files
+_check_html.py
+_extract_html.py
+_dashboard_debug.html
+abut.txt
+*.zip

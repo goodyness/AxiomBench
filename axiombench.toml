@@ -1,0 +1,17 @@
+# AxiomBench Configuration File
+# Copy or rename this to axiombench.toml in the working directory to customize execution settings.
+
+[sandbox]
+image_name = "axiombench-sandbox:latest"
+cpu_limit_seconds = 10
+memory_limit_mb = 128
+output_truncate_bytes = 524288  # 512 KB
+
+[export]
+default_format = "json"
+output_dir = "datasets"
+
+[cli]
+count_max = 10000
+difficulty_min = 1
+difficulty_max = 10

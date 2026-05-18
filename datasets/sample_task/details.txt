@@ -1,0 +1,57 @@
+AxiomBench ID: eb394a99-5b8f-4357-9718-b737fea5c2c9
+Category: coding
+Difficulty: 10
+
+================================================================================
+1. Specific Field / Sub-field
+================================================================================
+Artificial Intelligence → Reasoning → Code Tracing / Interpreter Simulation
+
+================================================================================
+2. Title
+================================================================================
+Output Prediction of Parameterized Control-Flow Programs
+
+================================================================================
+3. Short Summary / Proposal
+================================================================================
+This task evaluates coding-based reasoning capabilities by demanding precise deduction and verification under interacting rules. It is programmatically generated and solver-verified to guarantee absolute correctness and logical integrity.
+
+================================================================================
+4. Why This Task Is Difficult
+================================================================================
+This task is difficult because it requires precise simulation of code execution.
+The agent must mentally trace variable states, loop iterations, recursive call stacks, and conditional branches.
+
+Real-Life Application:
+- Who needs to solve this: Compiler engineers, system software developers, virtual machine architects, and smart contract security auditors.
+- Why: They trace low-level code compilation, bytecode interpretation (e.g. EVM or Java bytecode), registers shifts, and stack levels to ensure program execution flow does not drift from specifications or expose logic bypasses.
+
+Data Origin & Realism:
+- The task code consists of generated custom instruction bytecodes and interpreter VMs (StackVM / Collatz Register VM) that mimic low-level recursive calculations or arithmetic kernels commonly compiled from high-level source routines.
+
+================================================================================
+5. Step-by-Step Reasoning
+================================================================================
+* Decoded instruction set for custom Stack Virtual Machine (data stack, return address call stack).
+* Initial state: source parameter loaded onto data stack: [7].
+* Virtual Machine assembly instructions implement a recursive range-sum subroutine `f(x) = x + f(x-1)`.
+* Traced call stack recursion depth levels for x from 7 down to 1.
+* Terminal evaluation pops recursive frames and computes summation result.
+* Final output stack state matches: [28]
+.
+
+================================================================================
+6. Time Estimate
+================================================================================
+* 30–60 minutes for a professional using manual combinatorial reasoning and rigorous verification.
+* 5–15 minutes with programmatic assistance and automated constraint verification.
+
+================================================================================
+7. Verifiers
+================================================================================
+1. Sandbox Execution Verifier
+- Runs the predicted solution code inside a secure sandbox container and compares stdout/stderr/return-code.
+
+2. Exact Output Matcher
+- Matches the predicted output string character-by-character with the reference execution result.
