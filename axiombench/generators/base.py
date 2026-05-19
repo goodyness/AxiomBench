@@ -24,3 +24,7 @@ class BaseGenerator(ABC):
     def get_difficulty_inputs(self, structure: InternalStructure) -> dict[str, Any]:
         """Return the raw inputs needed by Difficulty_Scorer for this domain."""
         ...
+
+    def render_reference_code(self, structure: InternalStructure) -> str | None:
+        """Return executable reference code for the solution if applicable."""
+        return None

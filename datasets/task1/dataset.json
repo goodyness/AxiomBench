@@ -1,0 +1,23 @@
+{
+  "id": "4d11b8bc-6edc-47c6-8d44-6a38446f1af4",
+  "category": "coding",
+  "difficulty": 10,
+  "prompt": "class StackVM:\n    def __init__(self, program, initial_stack):\n        self.program = program\n        self.stack = list(initial_stack)\n        self.call_stack = []\n        self.pc = 0\n        \n    def execute(self):\n        steps = 0\n        while self.pc < len(self.program) and steps < 1000:\n            inst, *args = self.program[self.pc]\n            if inst == 'PUSH':\n                self.stack.append(args[0])\n            elif inst == 'POP':\n                self.stack.pop()\n            elif inst == 'ADD':\n                b = self.stack.pop()\n                a = self.stack.pop()\n                self.stack.append(a + b)\n            elif inst == 'SUB':\n                b = self.stack.pop()\n                a = self.stack.pop()\n                self.stack.append(a - b)\n            elif inst == 'DUP':\n                self.stack.append(self.stack[-1])\n            elif inst == 'SWAP':\n                self.stack[-1], self.stack[-2] = self.stack[-2], self.stack[-1]\n            elif inst == 'JNZ':\n                val = self.stack.pop()\n                if val != 0:\n                    self.pc = args[0]\n                    continue\n            elif inst == 'CALL':\n                self.call_stack.append(self.pc + 1)\n                self.pc = args[0]\n                continue\n            elif inst == 'RET':\n                self.pc = self.call_stack.pop()\n                continue\n            elif inst == 'JMP':\n                self.pc = args[0]\n                continue\n            self.pc += 1\n            steps += 1\n        return self.stack\n\nprogram = [\n    ('CALL', 3),\n    ('JMP', 15),\n    ('JMP', 15),\n    ('DUP',),\n    ('PUSH', 1),\n    ('SUB',),\n    ('JNZ', 9),\n    ('RET',),\n    ('RET',),\n    ('DUP',),\n    ('PUSH', 1),\n    ('SUB',),\n    ('CALL', 3),\n    ('ADD',),\n    ('RET',)\n]\nvm = StackVM(program, [6])\nprint(vm.execute())",
+  "golden_response": {
+    "answer": "[21]\n",
+    "reasoning": [
+      "Decoded instruction set for custom Stack Virtual Machine (data stack, return address call stack).",
+      "Initial state: source parameter loaded onto data stack: [6].",
+      "Virtual Machine assembly instructions implement a recursive range-sum subroutine `f(x) = x + f(x-1)`.",
+      "Traced call stack recursion depth levels for x from 6 down to 1.",
+      "Terminal evaluation pops recursive frames and computes summation result.",
+      "Final output stack state matches: [21]\n."
+    ]
+  },
+  "verification": {
+    "method": "solver_verification",
+    "metadata": {
+      "generation_method": "standard"
+    }
+  }
+}

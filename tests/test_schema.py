@@ -42,7 +42,10 @@ class TestValidTaskConstruction:
         assert task.difficulty == 5
 
     def test_all_valid_categories(self):
-        for cat in ("logic", "math", "coding", "constraint", "graph"):
+        for cat in (
+            "logic", "math", "coding", "constraint", "graph",
+            "chemistry", "polymorph", "computer_science", "engineering",
+        ):
             task = Task(**make_valid_task(category=cat))
             assert task.category == cat
 
@@ -97,15 +100,15 @@ class TestTaskValidationErrors:
         assert "difficulty" in str(exc_info.value)
 
     def test_prompt_too_long_raises(self):
-        long_prompt = "x" * 4001
+        long_prompt = "x" * 12001
         with pytest.raises(ValidationError) as exc_info:
             Task(**make_valid_task(prompt=long_prompt))
         assert "prompt" in str(exc_info.value)
 
-    def test_prompt_exactly_4000_chars_is_valid(self):
-        prompt = "x" * 4000
+    def test_prompt_exactly_12000_chars_is_valid(self):
+        prompt = "x" * 12000
         task = Task(**make_valid_task(prompt=prompt))
-        assert len(task.prompt) == 4000
+        assert len(task.prompt) == 12000
 
     def test_empty_prompt_raises(self):
         with pytest.raises(ValidationError):

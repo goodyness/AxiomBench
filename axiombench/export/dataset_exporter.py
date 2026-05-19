@@ -103,9 +103,25 @@ class DatasetExporter:
         task_dir = self._datasets_dir / f"task_{task.id}"
         task_dir.mkdir(parents=True, exist_ok=True)
 
-        prompt_file_name = "prompt.py" if cat == "coding" else "prompt.txt"
+        prompt_file_name = "prompt.txt"
         prompt_file = task_dir / prompt_file_name
         prompt_file.write_text(task.prompt, encoding="utf-8")
+        
+        solution_file_name = None
+        solution_file = None
+        if task.reference_code:
+            ext = "cpp" if getattr(task, "language", "python") == "cpp" else "py"
+            solution_file_name = f"solution.{ext}"
+            solution_file = task_dir / solution_file_name
+            solution_file.write_text(task.reference_code, encoding="utf-8")
+
+        # Write any custom asset files in task.assets
+        asset_files = []
+        if task.assets:
+            for asset_name, asset_content in task.assets.items():
+                ap = task_dir / asset_name
+                ap.write_text(asset_content, encoding="utf-8")
+                asset_files.append((ap, asset_name))
 
         golden_file = task_dir / "golden_response.txt"
         golden_file.write_text(task.golden_response.answer, encoding="utf-8")
@@ -286,22 +302,32 @@ Software: AxiomBench Synthetic Generation Engine
         details_file = task_dir / "details.txt"
         details_file.write_text(details_content, encoding="utf-8")
 
-        # Create the zip file containing prompt, golden_response, details, and dataset.json
+        # Create the zip file containing prompt, golden_response, details, dataset.json, and solution
         zip_path = task_dir / "resources.zip"
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zip_file:
             zip_file.write(prompt_file, arcname=prompt_file_name)
             zip_file.write(golden_file, arcname="golden_response.txt")
             zip_file.write(details_file, arcname="details.txt")
             zip_file.write(dataset_json_file, arcname="dataset.json")
+            if solution_file:
+                zip_file.write(solution_file, arcname=solution_file_name)
+            for ap, asset_name in asset_files:
+                zip_file.write(ap, arcname=asset_name)
+
+        files_list = f"{prompt_file_name}, golden_response.txt, details.txt, dataset.json"
+        if solution_file:
+            files_list += f", {solution_file_name}"
+        for _, asset_name in asset_files:
+            files_list += f", {asset_name}"
 
         resources_text = (
             "Resources:\n\n"
-            "REQUIRED ZIPFILE FOR UPLOAD: zipfile: resources.zip (contains prompt.py, golden_response.txt, details.txt, and dataset.json for deterministic checking and database integration)\n\n"
+            f"REQUIRED ZIPFILE FOR UPLOAD: zipfile: resources.zip (contains {files_list} for deterministic checking and database integration)\n\n"
             "Recommended environments/libraries:\n"
             "- Python 3.x\n"
             "- standard library\n\n"
             "Files uploaded:\n"
-            f"- resources.zip (incorporating {prompt_file_name}, golden_response.txt, details.txt, and dataset.json)"
+            f"- resources.zip (incorporating {files_list})"
         )
 
         content = f"""[ignoring loop detection]

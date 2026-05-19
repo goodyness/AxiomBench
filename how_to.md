@@ -19,7 +19,11 @@ Practical recipes for every common use case. Each section is self-contained — 
 11. [Use the Python API Directly](#11-use-the-python-api-directly)
 12. [Run the Test Suite](#12-run-the-test-suite)
 13. [Extend with a New Generator](#13-extend-with-a-new-generator)
-14. [Troubleshooting](#14-troubleshooting)
+14. [How Generation Works: Question Bank vs Generator](#14-how-generation-works-question-bank-vs-generator)
+15. [Maximum Questions per Domain](#15-maximum-questions-per-domain)
+16. [Generate Self-Contained Prompt Folders](#16-generate-self-contained-prompt-folders)
+17. [Dashboard (Web UI)](#17-dashboard-web-ui)
+18. [Troubleshooting](#18-troubleshooting)
 
 ---
 
@@ -122,6 +126,38 @@ python -m axiombench.main --category coding --count 10
 
 Requires Docker. Generates tasks like: *"What is the output of this Python code?"* followed by a factorial or list comprehension snippet.
 
+### Chemistry (PB-MS/MS analytical chemistry)
+
+```bash
+python -m axiombench.main --category chemistry --count 5
+```
+
+Generates file-backed PB-MS/MS lipid-site elucidation tasks with noisy peak tables and exact JSON outputs.
+
+### Polymorph conformational analysis
+
+```bash
+python -m axiombench.main --category polymorph --count 5
+```
+
+Generates coordinate-file tasks requiring torsion-angle calculation, regression, and exact CSV answers.
+
+### Computer science / data engineering
+
+```bash
+python -m axiombench.main --category computer_science --count 5
+```
+
+Generates multi-system reconciliation tasks with order, banking, and shipping resource files.
+
+### Engineering inverse modeling
+
+```bash
+python -m axiombench.main --category engineering --count 5
+```
+
+Generates physically modeled cracked-beam inverse problems with modal data, static deflection, specimen metadata, and exact JSON outputs.
+
 ---
 
 ## 4. Generate Across All Domains
@@ -130,12 +166,12 @@ Requires Docker. Generates tasks like: *"What is the output of this Python code?
 python -m axiombench.main --category all --count 50
 ```
 
-Distributes 50 tasks across all active domains (10 per domain). If Docker is unavailable, coding is skipped and the remaining 4 domains share the count.
+Distributes 50 tasks across all active domains. Current categories are `logic`, `math`, `coding`, `constraint`, `graph`, `chemistry`, `polymorph`, `computer_science`, and `engineering`. If Docker is unavailable, `coding` is skipped and the remaining domains share the count.
 
-Distribution rule: if count is not divisible by 5, the first `count % 5` domains get one extra task.
+Distribution rule: if count is not divisible by the number of active domains, the first `count % active_domain_count` domains get one extra task.
 
 ```bash
-# 51 tasks → logic:11, math:10, coding:10, constraint:10, graph:10
+# With 9 active domains, 51 tasks → first 6 domains get 6 tasks, remaining 3 get 5 tasks.
 python -m axiombench.main --category all --count 51
 ```
 
@@ -566,7 +602,143 @@ VALID_CATEGORIES = ("logic", "math", "coding", "constraint", "graph", "algebra")
 
 ---
 
-## 15. Dashboard (Web UI)
+## 14. How Generation Works: Question Bank vs Generator
+
+AxiomBench is mostly **not** a static question bank. It is a generator pipeline:
+
+```text
+sample internal structure → solve deterministically → verify independently → render prompt → export files
+```
+
+That means a run does not pull pre-written prompts from a database. Instead, each domain has one or more **task families** or **templates**, and the generator samples parameters for that family. The solver computes the golden answer from the internal structure or exported resource files, and the verifier checks the answer before the task is accepted.
+
+Important consequences:
+
+- You can request many tasks with `--count`, but uniqueness depends on the parameter space of that domain.
+- The CLI currently accepts `--count` values from `1` to `10000` per run.
+- The engine retries up to `50 × count` attempts per category to collect the requested number of accepted tasks.
+- Accepted tasks are exported both into a dataset file and into individual `datasets/task_<id>/` folders.
+- For file-backed deep domains, the folder contains the prompt, resources, reference solution, and machine-readable golden outputs together.
+
+The current task families are:
+
+| Category | Task family style |
+|---|---|
+| `logic` | randomized seating / placement constraint systems |
+| `math` | six symbolic/number-theory families |
+| `coding` | nine code-tracing / execution families; Docker required |
+| `constraint` | worker scheduling, resource allocation, assignment optimization |
+| `graph` | shortest path, topological ordering, cycle detection, connected components |
+| `chemistry` | PB-MS/MS lipid double-bond site elucidation |
+| `polymorph` | conformational torsion + IR regression analysis |
+| `computer_science` | multi-system reconciliation; currently one canonical scenario |
+| `engineering` | cracked-beam inverse structural-health modeling |
+
+---
+
+## 15. Maximum Questions per Domain
+
+There are two different meanings of “maximum”:
+
+1. **CLI maximum per run:** `10000` requested accepted tasks for any single category.
+2. **Unique-core maximum:** how many genuinely different underlying task instances exist before repeats become likely or guaranteed.
+
+| Category | CLI max per run | Current unique-core capacity |
+|---|---:|---|
+| `logic` | 10000 | Very large. Samples 6–8 entities from 12 names and 4–7 constraints from seven constraint types. Repeats are possible but unlikely at normal counts. |
+| `math` | 10000 | Large but template-bounded. Six families: CRT, polynomial composition, Diophantine filter, modular chain, polynomial GCD roots, and number-theory filter. |
+| `coding` | 10000 | Medium. Nine code patterns with bounded parameters. Requires Docker for real execution. |
+| `constraint` | 10000 | Large. Three OR-Tools families with randomized dimensions, weights, costs, and capacities. |
+| `graph` | 10000 | Large. Four graph families with 4–20 nodes and 3–40 edges. |
+| `chemistry` | 10000 | About 1,365 distinct double-bond-position answer cores, plus many noisy peak/intensity/background variants. |
+| `polymorph` | 10000 | Extremely large. Samples 12 torsion angles from 22–177°, plus spectral phase/base/amplitude choices. |
+| `computer_science` | 10000 | Currently **1 canonical scenario**. You can generate many folders, but the underlying reconciliation case repeats until we add more variants. |
+| `engineering` | 10000 | Currently about **180 physical specimen cores**: 6 crack locations × 6 stiffness levels × 5 damping levels. |
+
+Practical advice:
+
+- For high variety today, use `logic`, `math`, `constraint`, `graph`, `polymorph`, and `engineering`.
+- Avoid large `computer_science` runs until we add more scenario variants.
+- If you want thousands of deep engineering/chemistry tasks, the next upgrade should expand their parameter spaces and add more task families per category.
+
+---
+
+## 16. Generate Self-Contained Prompt Folders
+
+Every CLI generation run writes two kinds of output:
+
+1. A dataset file, e.g. `datasets/engineering_20260519T120000.json`.
+2. One self-contained folder per accepted task, e.g. `datasets/task_7c64274d-0ead-4229-a6d3-c486e095f1c5/`.
+
+### Generate one engineering prompt with all details
+
+```bash
+python -m axiombench.main --category engineering --count 1
+```
+
+After the run, inspect the newest task folder:
+
+```bash
+# PowerShell
+Get-ChildItem datasets -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+```
+
+Typical folder contents:
+
+```text
+datasets/task_<id>/
+├── prompt.txt                  # prompt given to the model
+├── resources.zip               # zipped input files for /app/data/
+├── sources.txt                 # manifest explaining files and expected outputs
+├── golden_response.txt         # human-readable answer
+├── golden_response.json        # machine-readable golden answer
+├── details.txt                 # category, difficulty, source metadata
+├── dataset.json                # structured task metadata
+├── solution.py                 # reference solution when available
+├── expected_outputs/           # exact files the solver should create
+│   └── results.json            # engineering expected output
+├── modal_test.csv              # loose copy of input resource
+├── static_tip_deflection.txt   # loose copy of input resource
+└── specimen_metadata.json      # loose copy of input resource
+```
+
+For other deep domains, expected outputs differ:
+
+| Category | Required model output | Expected output file in folder |
+|---|---|---|
+| `chemistry` | `/app/output/output.json` | `expected_outputs/output.json` |
+| `polymorph` | `/app/output/TB3_Conf_Answers.csv` | `expected_outputs/TB3_Conf_Answers.csv` |
+| `computer_science` | `/app/output/reconciliation.csv` and `/app/output/summary.json` | `expected_outputs/reconciliation.csv`, `expected_outputs/summary.json` |
+| `engineering` | `/app/output/results.json` | `expected_outputs/results.json` |
+
+### Generate each deep domain
+
+```bash
+python -m axiombench.main --category chemistry --count 1
+python -m axiombench.main --category polymorph --count 1
+python -m axiombench.main --category computer_science --count 1
+python -m axiombench.main --category engineering --count 1
+```
+
+### Generate many task folders
+
+```bash
+python -m axiombench.main --category engineering --count 25
+```
+
+This creates 25 accepted engineering tasks if the solver/verifier accepts them. Each accepted task gets its own `datasets/task_<uuid>/` folder with prompt, resources, golden answer, details, and expected output files.
+
+### Generate JSONL instead of JSON
+
+```bash
+python -m axiombench.main --category engineering --count 25 --format jsonl
+```
+
+The per-task folders are still generated; `--format` only controls the aggregate dataset file format.
+
+---
+
+## 17. Dashboard (Web UI)
 
 AxiomBench includes a FastAPI-based local dashboard for browsing datasets, monitoring generation runs, and downloading exports.
 
@@ -612,6 +784,11 @@ Supported `fmt` values: `json`, `jsonl`, `csv`, `hf`
 ### Interactive API docs
 
 FastAPI auto-generates Swagger UI at `http://127.0.0.1:8000/docs` — you can test every endpoint directly from the browser.
+
+
+---
+
+## 18. Troubleshooting
 
 
 ### "Zero tasks accepted" (exit code 2)

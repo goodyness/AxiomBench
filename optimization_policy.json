@@ -1,0 +1,1 @@
+{"passes": ["constant_folding", "copy_propagation", "dead_code_elimination"], "preserve_ids": false}

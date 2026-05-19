@@ -1,0 +1,1 @@
+{"lib/core.o": ["src/core.c", "include/core.h"], "lib/io.o": ["src/io.c", "include/core.h"], "lib/math.o": ["src/math.c", "include/math.h"], "app/server": ["lib/core.o", "lib/io.o"], "app/analytics": ["lib/core.o", "lib/math.o"], "tests/all": ["app/server", "app/analytics"]}

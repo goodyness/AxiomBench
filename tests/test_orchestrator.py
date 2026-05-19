@@ -328,7 +328,7 @@ class TestSchemaValidationFailure:
     def test_returns_none_on_schema_failure(self, tmp_path):
         class LongPromptGenerator(SimpleGenerator):
             def render_prompt(self, structure):
-                return "x" * 5000  # exceeds 4000 char limit
+                return "x" * 12001  # exceeds schema prompt limit
 
         mock_logger = MagicMock()
         result = run_pipeline(

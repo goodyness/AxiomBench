@@ -1,0 +1,1 @@
+{"row_counts": {"orders": 1099, "customers": 241, "payments": 1171, "shipments": 543}, "filters": {"orders": 0.4, "customers": 0.73, "payments": 0.53, "shipments": 0.78}, "joins": [{"left": "orders", "right": "customers", "selectivity": 0.08}, {"left": "orders", "right": "payments", "selectivity": 0.12}, {"left": "orders", "right": "shipments", "selectivity": 0.1}]}

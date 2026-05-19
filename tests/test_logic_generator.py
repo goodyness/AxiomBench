@@ -26,6 +26,9 @@ VALID_CONSTRAINT_TYPES = {
     "positional_anchor",
     "relative_ordering",
     "group_separation",
+    "distance_at_least",
+    "not_between",
+    "chain_ordering",
 }
 
 # Regex patterns that match each constraint sentence template
@@ -38,11 +41,12 @@ _CONSTRAINT_PATTERNS = [
 
 
 def _count_constraint_sentences(prompt: str) -> int:
-    """Count lines in the prompt that match any constraint sentence template."""
+    """Count numbered constraint lines in the prompt (e.g. '1. ...', '2. ...')."""
     count = 0
     for line in prompt.splitlines():
         line = line.strip()
-        if any(pat.fullmatch(line) for pat in _CONSTRAINT_PATTERNS):
+        # Match lines starting with a number and period: "1. ...", "2. ..."
+        if line and line[0].isdigit() and '. ' in line:
             count += 1
     return count
 
@@ -68,15 +72,15 @@ class TestGenerateStructure:
     def test_entity_count_in_valid_range(self, generator: LogicGenerator):
         for seed in range(30):
             structure = generator.generate_structure(seed=seed)
-            assert 3 <= len(structure.entities) <= 8, (
-                f"seed={seed}: entity_count={len(structure.entities)} out of [3, 8]"
+            assert 3 <= len(structure.entities) <= 10, (
+                f"seed={seed}: entity_count={len(structure.entities)} out of [3, 10]"
             )
 
     def test_constraint_count_in_valid_range(self, generator: LogicGenerator):
         for seed in range(30):
             structure = generator.generate_structure(seed=seed)
-            assert 1 <= len(structure.constraints) <= 6, (
-                f"seed={seed}: constraint_count={len(structure.constraints)} out of [1, 6]"
+            assert 1 <= len(structure.constraints) <= 8, (
+                f"seed={seed}: constraint_count={len(structure.constraints)} out of [1, 8]"
             )
 
     def test_positions_equals_len_entities(self, generator: LogicGenerator):
@@ -128,8 +132,8 @@ class TestGenerateStructure:
         for seed in range(50):
             structure = generator.generate_structure(seed=seed)
             assert isinstance(structure, LogicStructure)
-            assert 3 <= len(structure.entities) <= 8
-            assert 1 <= len(structure.constraints) <= 6
+            assert 3 <= len(structure.entities) <= 10
+            assert 1 <= len(structure.constraints) <= 8
             assert structure.positions == len(structure.entities)
             for c in structure.constraints:
                 assert c.type in VALID_CONSTRAINT_TYPES
@@ -178,11 +182,21 @@ class TestRenderPrompt:
                 f"Prompt:\n{prompt}"
             )
 
-    def test_prompt_contains_setup_sentence(self, generator: LogicGenerator):
+    def test_prompt_contains_deep_quality_sections(self, generator: LogicGenerator):
         structure = generator.generate_structure(seed=0)
         prompt = generator.render_prompt(structure)
-        assert "people to be seated" in prompt
-        assert "Determine the valid seating arrangement" in prompt
+        for required in (
+            "Task:",
+            "Background Scenario:",
+            "Deliverables & Requirements:",
+            "Why this prompt is hard:",
+            "Why it is a good prompt:",
+            "Verifiable:",
+            "Requires Code:",
+            "Outcome-verified:",
+        ):
+            assert required in prompt
+        assert "COMPLETE set" in prompt
 
     def test_prompt_contains_all_entity_names(self, generator: LogicGenerator):
         structure = generator.generate_structure(seed=0)

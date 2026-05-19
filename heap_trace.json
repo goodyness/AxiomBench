@@ -1,0 +1,1 @@
+[{"op": "init", "heap_size": 160}, {"op": "alloc", "ptr": "p1", "size": 8}, {"op": "alloc", "ptr": "p2", "size": 24}, {"op": "alloc", "ptr": "p3", "size": 32}, {"op": "alloc", "ptr": "p4", "size": 12}, {"op": "alloc", "ptr": "p5", "size": 24}, {"op": "alloc", "ptr": "p6", "size": 24}, {"op": "free", "ptr": "p1"}, {"op": "free", "ptr": "p2"}]

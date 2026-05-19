@@ -1,0 +1,82 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AxiomBench Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="orb orb-a"></div><div class="orb orb-b"></div>
+  <header class="topbar glass">
+    <div class="brand"><div class="logo">A</div><div><h1>AxiomBench</h1><p>Deep benchmark generation dashboard</p></div></div>
+    <nav>
+      <button class="tab active" data-tab="overview">Overview</button>
+      <button class="tab" data-tab="gene    rate">Generate</button>
+      <button class="tab" data-tab="datasets">Datasets</button>
+      <button class="tab" data-tab="folders">Task Folders</button>
+      <button class="tab" data-tab="logs">Logs</button>
+    </nav>
+    <div class="status-pill"><span id="docker-dot"></span><span id="docker-label">checking</span></div>
+  </header>
+
+  <main>
+    <section id="view-overview" class="view active">
+      <div class="hero glass">
+        <div><p class="eyebrow">Solver-owned truth</p><h2>Generate, inspect, and verify prompt folders from one place.</h2><p class="muted">Browse generated prompts, resources, golden responses, expected outputs, logs, and aggregate datasets.</p></div>
+        <button class="primary" onclick="showTab('generate')">Generate prompts</button>
+      </div>
+      <div class="cards">
+        <article class="metric glass"><span>Total datasets</span><strong id="stat-datasets">0</strong><small>aggregate exports</small></article>
+        <article class="metric glass"><span>Total tasks</span><strong id="stat-tasks">0</strong><small>verified records</small></article>
+        <article class="metric glass"><span>Task folders</span><strong id="stat-folders">0</strong><small>prompt/resource bundles</small></article>
+        <article class="metric glass"><span>Workspace</span><strong id="stat-cwd">...</strong><small>local server root</small></article>
+      </div>
+      <div class="grid two">
+        <section class="panel glass"><h3>Category distribution</h3><canvas id="category-chart"></canvas></section>
+        <section class="panel glass"><h3>Recent task folders</h3><div id="recent-folders" class="list compact"></div></section>
+      </div>
+    </section>
+
+    <section id="view-generate" class="view">
+      <div class="grid two wide-left">
+        <section class="panel glass">
+          <h2>Generate benchmark prompts</h2><p class="muted">Every accepted task exports a dataset record and a self-contained folder with prompt, resources, solution, and golden outputs.</p>
+          <div class="form-grid">
+            <label>Category<select id="gen-category"></select></label>
+            <label>Count<input id="gen-count" type="number" value="1" min="1" max="10000" /></label>
+            <label>Min difficulty<input id="gen-min" type="number" value="1" min="1" max="10" /></label>
+            <label>Max difficulty<input id="gen-max" type="number" value="10" min="1" max="10" /></label>
+            <label>Dataset format<select id="gen-format"><option>json</option><option>jsonl</option><option>csv</option><option>hf</option></select></label>
+          </div>
+          <button id="btn-generate" class="primary full" onclick="startGeneration()">Launch generation</button>
+        </section>
+        <section class="panel glass terminal-panel"><div class="row"><h2>Live stream</h2><button class="ghost" onclick="clearTerminal()">Clear</button></div><div id="terminal" class="terminal">Ready.</div></section>
+      </div>
+    </section>
+
+    <section id="view-datasets" class="view">
+      <div class="row section-head"><div><h2>Datasets</h2><p class="muted">Aggregate JSON/JSONL/CSV/HF exports.</p></div><button class="ghost" onclick="refreshAll()">Refresh</button></div>
+      <div class="grid datasets-grid"><section class="panel glass"><div id="dataset-list" class="list"></div></section><section class="panel glass"><h3 id="dataset-title">Select a dataset</h3><div class="filters"><input id="dataset-search" placeholder="Search prompts/answers..." oninput="loadDatasetTasks(1)"><select id="dataset-category" onchange="loadDatasetTasks(1)"></select></div><div id="dataset-tasks" class="task-list"></div><div class="pager"><button onclick="pageDataset(-1)">Prev</button><span id="dataset-page">Page 1</span><button onclick="pageDataset(1)">Next</button></div></section></div>
+    </section>
+
+    <section id="view-folders" class="view">
+      <div class="row section-head"><div><h2>Task folders</h2><p class="muted">Inspect prompt.txt, resources.zip, golden_response.json, expected_outputs, and solution files.</p></div><button class="ghost" onclick="refreshFolders()">Refresh</button></div>
+      <div class="filters"><input id="folder-search" placeholder="Search folders, categories, prompt snippets..." oninput="refreshFolders()"><select id="folder-category" onchange="refreshFolders()"></select></div>
+      <div class="grid folders-grid"><section class="panel glass"><div id="folder-list" class="list"></div></section><section class="panel glass inspector"><div id="folder-detail"><h3>Select a task folder</h3><p class="muted">Prompt and proof artifacts appear here.</p></div></section></div>
+    </section>
+
+    <section id="view-logs" class="view">
+      <div class="row section-head"><div><h2>Logs</h2><p class="muted">Recent generation acceptances, rejections, and exceptions.</p></div><button class="ghost" onclick="refreshLogs()">Refresh</button></div>
+      <div class="grid two"><section class="panel glass"><h3>Log files</h3><div id="log-files" class="list compact"></div></section><section class="panel glass"><h3>Recent events</h3><div id="log-events" class="terminal"></div></section></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>

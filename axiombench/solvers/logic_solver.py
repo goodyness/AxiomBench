@@ -68,11 +68,50 @@ def _solver_group_separation(arrangement: tuple[str, ...], params: dict[str, Any
     return True
 
 
+def _solver_distance_at_least(arrangement: tuple[str, ...], params: dict[str, Any]) -> bool:
+    """Return True if |pos(X) - pos(Y)| >= d."""
+    x, y, d = params["x"], params["y"], params["d"]
+    try:
+        idx_x = arrangement.index(x)
+        idx_y = arrangement.index(y)
+    except ValueError:
+        return True
+    return abs(idx_x - idx_y) >= d
+
+
+def _solver_not_between(arrangement: tuple[str, ...], params: dict[str, Any]) -> bool:
+    """Return True if X is NOT strictly between Y and Z positionally."""
+    x, y, z = params["x"], params["y"], params["z"]
+    try:
+        idx_x = arrangement.index(x)
+        idx_y = arrangement.index(y)
+        idx_z = arrangement.index(z)
+    except ValueError:
+        return True
+    lo, hi = min(idx_y, idx_z), max(idx_y, idx_z)
+    return not (lo < idx_x < hi)
+
+
+def _solver_chain_ordering(arrangement: tuple[str, ...], params: dict[str, Any]) -> bool:
+    """Return True if pos(A) < pos(B) < pos(C)."""
+    a, b, c = params["a"], params["b"], params["c"]
+    try:
+        idx_a = arrangement.index(a)
+        idx_b = arrangement.index(b)
+        idx_c = arrangement.index(c)
+    except ValueError:
+        return True
+    return idx_a < idx_b < idx_c
+
+
 _SOLVER_PREDICATES = {
     "adjacency_exclusion": _solver_adjacency_exclusion,
     "positional_anchor": _solver_positional_anchor,
     "relative_ordering": _solver_relative_ordering,
     "group_separation": _solver_group_separation,
+    "distance_at_least": _solver_distance_at_least,
+    "not_between": _solver_not_between,
+    "chain_ordering": _solver_chain_ordering,
 }
 
 

@@ -434,13 +434,13 @@ class TestRenderPrompt:
         assert "cost" in prompt.lower()
 
     def test_prompt_length_within_schema_limit(self, generator: ConstraintGenerator):
-        """Prompt must be ≤ 4000 characters (Task schema constraint)."""
+        """Prompt must be within the Task schema constraint."""
         for problem_type in PROBLEM_TYPES:
             structure = _make_structure(generator, problem_type)
             prompt = generator.render_prompt(structure)
-            assert len(prompt) <= 4000, (
+            assert len(prompt) <= 12000, (
                 f"problem_type={problem_type!r}: prompt length {len(prompt)} "
-                f"exceeds 4000"
+                f"exceeds 12000"
             )
 
     def test_all_problem_types_render_without_error(
@@ -452,44 +452,23 @@ class TestRenderPrompt:
                 prompt = generator.render_prompt(structure)
                 assert isinstance(prompt, str) and len(prompt) > 0
 
-    def test_worker_scheduling_exact_prompt_format(
+    def test_all_problem_types_contain_deep_quality_sections(
         self, generator: ConstraintGenerator
     ):
-        """Verify the prompt matches the specified template exactly."""
-        structure = _make_structure(generator, "worker_scheduling", seed=42)
-        prompt = generator.render_prompt(structure)
-        p = structure.params
-        expected = (
-            f"Schedule {p['num_workers']} workers over {p['num_days']} days "
-            f"with {p['num_shifts']} shifts per day, ensuring each shift is "
-            f"covered by exactly one worker and no worker works more than one "
-            f"shift per day. Find a valid schedule."
-        )
-        assert prompt == expected
-
-    def test_resource_allocation_exact_prompt_format(
-        self, generator: ConstraintGenerator
-    ):
-        structure = _make_structure(generator, "resource_allocation", seed=42)
-        prompt = generator.render_prompt(structure)
-        p = structure.params
-        expected = (
-            f"Assign {p['num_items']} items with weights {p['weights']} to "
-            f"{p['num_bins']} bins, each with capacity {p['capacity']}. "
-            f"Find a valid assignment where no bin exceeds its capacity."
-        )
-        assert prompt == expected
-
-    def test_assignment_exact_prompt_format(self, generator: ConstraintGenerator):
-        structure = _make_structure(generator, "assignment", seed=42)
-        prompt = generator.render_prompt(structure)
-        p = structure.params
-        expected = (
-            f"Assign {p['num_agents']} agents to {p['num_tasks']} tasks "
-            f"(one-to-one) to minimize total cost. "
-            f"Cost matrix: {p['costs']}. Find the optimal assignment."
-        )
-        assert prompt == expected
+        for problem_type in PROBLEM_TYPES:
+            structure = _make_structure(generator, problem_type, seed=42)
+            prompt = generator.render_prompt(structure)
+            for required in (
+                "Task:",
+                "Background Scenario:",
+                "Deliverables & Requirements:",
+                "Why this prompt is hard:",
+                "Why it is a good prompt:",
+                "Verifiable:",
+                "Requires Code:",
+                "Outcome-verified:",
+            ):
+                assert required in prompt, f"{problem_type}: missing {required!r}"
 
 
 # ---------------------------------------------------------------------------

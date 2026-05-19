@@ -68,16 +68,21 @@ class CodingSolver(BaseSolver):
             raise TypeError(f"Expected CodingStructure, got {type(structure).__name__}")
 
         # SandboxUnavailableError is intentionally not caught — it propagates up.
-        result = self._sandbox.execute(structure.rendered_code)
+        lang = getattr(structure, "language", "python")
+        code = structure.reference_code or structure.rendered_code
+        if lang == "python":
+            result = self._sandbox.execute(code)
+        else:
+            result = self._sandbox.execute(code, language=lang)
 
         if result.limit_exceeded == "cpu":
             raise SolverTimeoutError(
-                f"Sandbox CPU limit exceeded while executing code:\n{structure.rendered_code}"
+                f"Sandbox CPU limit exceeded while executing code:\n{structure.reference_code}"
             )
 
         if result.limit_exceeded == "memory":
             raise SolverMemoryError(
-                f"Sandbox memory limit exceeded while executing code:\n{structure.rendered_code}"
+                f"Sandbox memory limit exceeded while executing code:\n{structure.reference_code}"
             )
 
         if result.exit_code != 0:

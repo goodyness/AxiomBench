@@ -43,7 +43,12 @@ class CodingVerifier(BaseVerifier):
             return False
 
         try:
-            result = self._sandbox.execute(structure.rendered_code)
+            lang = getattr(structure, "language", "python")
+            code = structure.reference_code or structure.rendered_code
+            if lang == "python":
+                result = self._sandbox.execute(code)
+            else:
+                result = self._sandbox.execute(code, language=lang)
         except Exception:
             # Any exception (SandboxUnavailableError, etc.) → verification fails
             return False

@@ -1,0 +1,1 @@
+{"non_overlap_rule": "end_min <= next start_min", "primary": "maximize profit", "tie_1": "minimize total risk", "tie_2": "lexicographically smallest job_id list"}

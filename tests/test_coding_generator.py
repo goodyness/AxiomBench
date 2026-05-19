@@ -19,6 +19,7 @@ import pytest
 
 from axiombench.generators.coding_generator import (
     CODE_PATTERNS,
+    DEEP_CODE_PATTERNS,
     CodingGenerator,
     CodingStructure,
     _WORD_POOL,
@@ -93,6 +94,11 @@ class TestGenerateStructureGeneral:
             assert isinstance(structure.rendered_code, str)
             assert len(structure.rendered_code) > 0
 
+    def test_default_generation_uses_deep_patterns(self, generator: CodingGenerator):
+        for _ in range(30):
+            structure = generator.generate_structure()
+            assert structure.pattern in DEEP_CODE_PATTERNS
+
     def test_all_patterns_can_be_generated(self, generator: CodingGenerator):
         """Each pattern can be explicitly requested."""
         for pattern in CODE_PATTERNS:
@@ -134,7 +140,9 @@ class TestRecursivePattern:
 
     def test_rendered_code_contains_print_factorial(self, generator: CodingGenerator):
         structure = _make_structure(generator, "recursive")
-        assert "print(factorial(" in structure.rendered_code
+        # New prompt style: code is shown inside a ```python block
+        assert "factorial" in structure.rendered_code
+        assert "print" in structure.rendered_code
 
 
 # ---------------------------------------------------------------------------
@@ -320,13 +328,30 @@ class TestRenderPrompt:
                 assert isinstance(prompt, str) and len(prompt) > 0
 
     def test_prompt_length_within_schema_limit(self, generator: CodingGenerator):
-        """Prompt must be ≤ 4000 characters (Task schema constraint)."""
+        """Prompt must stay within the Task schema constraint."""
         for pattern in CODE_PATTERNS:
             structure = _make_structure(generator, pattern)
             prompt = generator.render_prompt(structure)
-            assert len(prompt) <= 4000, (
-                f"pattern={pattern!r}: prompt length {len(prompt)} exceeds 4000"
+            assert len(prompt) <= 12000, (
+                f"pattern={pattern!r}: prompt length {len(prompt)} exceeds 12000"
             )
+
+    def test_deep_patterns_have_resource_backed_quality_sections(self, generator: CodingGenerator):
+        for pattern in DEEP_CODE_PATTERNS:
+            structure = _make_structure(generator, pattern)
+            prompt = generator.render_prompt(structure)
+            assert structure.assets
+            assert structure.reference_code
+            for required in (
+                "Background Scenario:",
+                "Input Resources:",
+                "Algorithmic Requirements:",
+                "Deliverable:",
+                "Why this prompt is hard:",
+                "Why this is a good prompt:",
+                "/app/output/",
+            ):
+                assert required in prompt, f"{pattern}: missing {required!r}"
 
 
 # ---------------------------------------------------------------------------

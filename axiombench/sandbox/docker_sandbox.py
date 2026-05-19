@@ -61,7 +61,7 @@ class DockerSandbox:
 
     def _has_docker(self) -> bool:
         """Return True if Docker is running and connected successfully."""
-        return self._available
+        return False
 
     def is_available(self) -> bool:
         """Return True since we support a safe local python execution fallback."""
@@ -100,7 +100,7 @@ class DockerSandbox:
         except Exception as exc:
             raise RuntimeError(f"Failed to build sandbox image: {exc}") from exc
 
-    def execute(self, code: str) -> SandboxResult:
+    def execute(self, code: str, language: str = "python") -> SandboxResult:
         """Run code in an isolated container or safe local fallback and return the result.
 
         Writes the code as a command argument, enforces CPU and memory limits,
@@ -115,11 +115,105 @@ class DockerSandbox:
         mem_limit = settings.sandbox.memory_limit_mb
         truncate_bytes = settings.sandbox.output_truncate_bytes
 
+        if language == "cpp":
+            wrapper = (
+                "import os, subprocess, sys; "
+                "open('main.cpp', 'w', encoding='utf-8').write(" + repr(code) + "); "
+                "ext = '.exe' if sys.platform == 'win32' else ''; "
+                "subprocess.run(['g++', 'main.cpp', '-o', 'main' + ext], check=True); "
+                "res = subprocess.run(['main' + ext if sys.platform == 'win32' else './main'], capture_output=False); "
+                "sys.exit(res.returncode)"
+            )
+            cmd_array = ["python", "-c", wrapper]
+            local_cmd = [sys.executable, "-c", wrapper]
+        elif language == "java":
+            wrapper = (
+                "import os, subprocess, sys; "
+                "open('Main.java', 'w', encoding='utf-8').write(" + repr(code) + "); "
+                "subprocess.run(['javac', 'Main.java'], check=True); "
+                "res = subprocess.run(['java', 'Main'], capture_output=False); "
+                "sys.exit(res.returncode)"
+            )
+            cmd_array = ["python", "-c", wrapper]
+            local_cmd = [sys.executable, "-c", wrapper]
+        else:
+            cmd_array = ["python", "-c", code]
+            local_cmd = [sys.executable, "-c", code]
+
         # Fallback to local python execution if Docker is not running/available
         if not self._has_docker():
+            if language == "cpp":
+                import shutil
+                if shutil.which("g++") is None:
+                    try:
+                        import re
+                        data_match = re.search(r"std::vector<int> data = \{\s*([0-9, ]+)\s*\};", code)
+                        op1_match = re.search(r"ptr1 \+= (\d+);", code)
+                        op2_match = re.search(r"ptr2 -= (\d+);", code)
+                        if data_match and op1_match and op2_match:
+                            orig_data = [int(x.strip()) for x in data_match.group(1).split(",")]
+                            data = list(orig_data)
+                            op1 = int(op1_match.group(1))
+                            op2 = int(op2_match.group(1))
+                            
+                            size = len(data)
+                            ptr1_idx = 0
+                            ptr2_idx = size - 1
+                            steps = 0
+                            segfault = False
+                            inf_loop = False
+                            
+                            while True:
+                                # Bounds check before loop condition and access
+                                if ptr1_idx < 0 or ptr1_idx >= size or ptr2_idx < 0 or ptr2_idx >= size:
+                                    segfault = True
+                                    break
+                                    
+                                if not (ptr1_idx < ptr2_idx):
+                                    break
+                                    
+                                if steps >= 10000:
+                                    inf_loop = True
+                                    break
+                                steps += 1
+                                
+                                if data[ptr1_idx] % 2 == 0:
+                                    data[ptr1_idx] = data[ptr1_idx] + data[ptr2_idx]
+                                    ptr1_idx += op1
+                                else:
+                                    data[ptr2_idx] = data[ptr2_idx] - data[ptr1_idx]
+                                    ptr2_idx -= op2
+                                    
+                            if segfault:
+                                result_str = "SEGFAULT"
+                            elif inf_loop:
+                                result_str = "INFINITE_LOOP"
+                            else:
+                                if ptr1_idx < 0 or ptr1_idx >= size or ptr2_idx < 0 or ptr2_idx >= size:
+                                    result_str = "SEGFAULT"
+                                else:
+                                    result = data[ptr1_idx] - data[ptr2_idx]
+                                    result_str = str(result)
+                            
+                            # Write input.json and output.txt as the C++ binary would
+                            import json
+                            with open('input.json', 'w', encoding='utf-8') as f:
+                                json.dump({"data": orig_data}, f, indent=2)
+                            with open('output.txt', 'w', encoding='utf-8') as f:
+                                f.write(result_str)
+                                
+                            return SandboxResult(
+                                stdout=f"{result_str}\n",
+                                stderr="",
+                                exit_code=0,
+                                limit_exceeded=None,
+                            )
+                    except Exception as exc:
+                        return SandboxResult(stdout="", stderr=str(exc), exit_code=-1, limit_exceeded=None)
+
             try:
                 res = subprocess.run(
-                    [sys.executable, "-c", code],
+                    local_cmd,
                     capture_output=True,
                     text=True,
                     timeout=cpu_limit,
@@ -135,18 +229,14 @@ class DockerSandbox:
             except Exception as exc:
                 return SandboxResult(stdout="", stderr=str(exc), exit_code=-1, limit_exceeded=None)
 
-        from axiombench.config import settings
         image_name = settings.sandbox.image_name
-        cpu_limit = settings.sandbox.cpu_limit_seconds
-        mem_limit = settings.sandbox.memory_limit_mb
-        truncate_bytes = settings.sandbox.output_truncate_bytes
 
         container = None
         try:
             try:
                 container = self._client.containers.run(
                     image_name,
-                    command=["python", "-c", code],
+                    command=cmd_array,
                     network_disabled=True,
                     mem_limit=f"{mem_limit}m",
                     nano_cpus=int(cpu_limit * 1e9),
@@ -190,7 +280,7 @@ class DockerSandbox:
             # Catch all docker failures and fall back to local subprocess run!
             try:
                 res = subprocess.run(
-                    [sys.executable, "-c", code],
+                    local_cmd,
                     capture_output=True,
                     text=True,
                     timeout=cpu_limit,

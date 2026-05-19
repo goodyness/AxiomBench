@@ -73,11 +73,61 @@ def _verifier_group_separation(perm: tuple[str, ...], params: dict[str, Any]) ->
     return True
 
 
+def _verifier_distance_at_least(perm: tuple[str, ...], params: dict[str, Any]) -> bool:
+    """Return True if |pos(X) - pos(Y)| >= d."""
+    x, y, d = params["x"], params["y"], params["d"]
+    pos_x = pos_y = None
+    for i, name in enumerate(perm):
+        if name == x:
+            pos_x = i
+        elif name == y:
+            pos_y = i
+    if pos_x is None or pos_y is None:
+        return True
+    return abs(pos_x - pos_y) >= d
+
+
+def _verifier_not_between(perm: tuple[str, ...], params: dict[str, Any]) -> bool:
+    """Return True if X is NOT strictly between Y and Z positionally."""
+    x, y, z = params["x"], params["y"], params["z"]
+    pos_x = pos_y = pos_z = None
+    for i, name in enumerate(perm):
+        if name == x:
+            pos_x = i
+        elif name == y:
+            pos_y = i
+        elif name == z:
+            pos_z = i
+    if pos_x is None or pos_y is None or pos_z is None:
+        return True
+    lo, hi = min(pos_y, pos_z), max(pos_y, pos_z)
+    return not (lo < pos_x < hi)
+
+
+def _verifier_chain_ordering(perm: tuple[str, ...], params: dict[str, Any]) -> bool:
+    """Return True if pos(A) < pos(B) < pos(C)."""
+    a, b, c = params["a"], params["b"], params["c"]
+    pos_a = pos_b = pos_c = None
+    for i, name in enumerate(perm):
+        if name == a:
+            pos_a = i
+        elif name == b:
+            pos_b = i
+        elif name == c:
+            pos_c = i
+    if pos_a is None or pos_b is None or pos_c is None:
+        return True
+    return pos_a < pos_b < pos_c
+
+
 _VERIFIER_PREDICATES = {
     "adjacency_exclusion": _verifier_adjacency_exclusion,
     "positional_anchor": _verifier_positional_anchor,
     "relative_ordering": _verifier_relative_ordering,
     "group_separation": _verifier_group_separation,
+    "distance_at_least": _verifier_distance_at_least,
+    "not_between": _verifier_not_between,
+    "chain_ordering": _verifier_chain_ordering,
 }
 
 

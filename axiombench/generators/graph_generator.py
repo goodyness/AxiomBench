@@ -259,29 +259,100 @@ class GraphGenerator(BaseGenerator):
         p = structure.params
 
         if task_type == "shortest_path":
-            return (
-                f"Find the shortest path from node {p['source']} to node {p['target']} "
-                f"in the following graph. "
-                f"Nodes: {nodes_str}. Edges: {edges_str}."
+            prompt = (
+                f"NETWORK METADATA ROUTING PROTOCOL\n"
+                f"Task: Compute the Shortest Path between Nodes in a Network Graph.\n\n"
+                f"Background Scenario:\n"
+                f"A network routing optimizer must compute the shortest path for data transmission hops between two servers in "
+                f"a local area network (LAN). Given the graph representing nodes (servers) and directed edges (fiber links), "
+                f"find the shortest path from node {p['source']} to node {p['target']}.\n\n"
+                f"Graph Specifications:\n"
+                f"  Nodes: {nodes_str}\n"
+                f"  Edges: {edges_str}\n\n"
+                f"Deliverables & Requirements:\n"
+                f"- List the path as a sequence of nodes starting from {p['source']} and ending at {p['target']}.\n"
+                f"- State the total number of hops (edges traversed).\n\n"
+                f"Why it is a good prompt:\n"
+                f"- Verifiable: The path can be verified by checking connectivity along the stated edge list and comparing the total distance to the Dijkstra/BFS reference minimum.\n"
+                f"- Well-specified: The source node, target node, node set, and edge tuples are explicitly listed.\n"
+                f"- Requires Code: For large graphs with complex topologies, executing a shortest path search manually is slow and error-prone, prompting the use of routing libraries or Dijkstra scripts.\n"
+                f"- Difficult: Multiple paths and loops can distract standard greedy searches, demanding structured graph traversal.\n"
+                f"- Interesting / Real-World: Directly represents packet routing, map navigation, and logistics flow pathfinding.\n"
+                f"- Outcome-verified: Checked on the exact sequence of traversed nodes in the shortest path."
             )
+            return prompt
 
         elif task_type == "topological_ordering":
-            return (
-                f"Find a valid topological ordering of the following directed acyclic graph. "
-                f"Nodes: {nodes_str}. Edges: {edges_str}."
+            prompt = (
+                f"SOFTWARE DEPENDENCY COMPILATION TREE\n"
+                f"Task: Find a Valid Topological Ordering of a Directed Acyclic Graph.\n\n"
+                f"Background Scenario:\n"
+                f"A software package manager builds a dependency tree of packages that need to be compiled. Since some libraries "
+                f"depend on others, the compiler must resolve a valid topological ordering (compilation sequence) of the packages "
+                f"represented by a Directed Acyclic Graph (DAG) so that no package is built before its dependencies are resolved.\n\n"
+                f"Graph Specifications:\n"
+                f"  Nodes: {nodes_str}\n"
+                f"  Edges: {edges_str}\n\n"
+                f"Deliverables & Requirements:\n"
+                f"- State a valid topological sorting of all nodes in the DAG.\n"
+                f"- Explain the dependency flow for at least two edge relationships.\n\n"
+                f"Why it is a good prompt:\n"
+                f"- Verifiable: A proposed ordering can be verified in linear time by ensuring that for every directed edge (u, v), u appears before v in the list.\n"
+                f"- Well-specified: The complete node list and dependency directed edges are explicitly provided.\n"
+                f"- Requires Code: Finding a valid topological sort among many combinations of nodes requires implementing Kahn's algorithm or a depth-first search topological sorting routine.\n"
+                f"- Difficult: Graphs with multiple branches or deep chains can have many valid orderings, making validation dependent on strict edge traversal checks.\n"
+                f"- Interesting / Real-World: Models build system compilation dependency trees (e.g. Make, Bazel, npm) and task scheduling in operations research.\n"
+                f"- Outcome-verified: Validated by checking if the returned node sequence satisfies all DAG directed dependency edges."
             )
+            return prompt
 
         elif task_type == "cycle_detection":
-            return (
-                f"Does the following directed graph contain a cycle? "
-                f"Nodes: {nodes_str}. Edges: {edges_str}."
+            prompt = (
+                f"DATABASE TRANSACTION DEADLOCK SCANNER\n"
+                f"Task: Detect Cycles in a Transaction Lock Dependency Graph.\n\n"
+                f"Background Scenario:\n"
+                f"A transactional database cluster monitors locks held by competing processes. To prevent deadlocks, the transaction "
+                f"scheduler builds a dependency graph where process u waiting for process v creates a directed edge (u, v). "
+                f"The scanner must detect whether the graph contains any cycle representing a deadlock state.\n\n"
+                f"Graph Specifications:\n"
+                f"  Nodes: {nodes_str}\n"
+                f"  Edges: {edges_str}\n\n"
+                f"Deliverables & Requirements:\n"
+                f"- State clearly whether the directed graph contains at least one cycle (Yes/No).\n"
+                f"- If a cycle is present, list the sequence of nodes that form the cycle.\n\n"
+                f"Why it is a good prompt:\n"
+                f"- Verifiable: The answer is binary (Yes/No), and if a cycle exists, it can be verified by presenting a sequence of cyclic nodes.\n"
+                f"- Well-specified: The process nodes and wait-for edge relations are completely defined.\n"
+                f"- Requires Code: Tracing cycles through deep paths in arbitrary directed graphs requires implementing cycle detection algorithms (DFS-based or Tarjan's strongly connected components).\n"
+                f"- Difficult: Subtle back-edges can hide inside large graphs, making manual trace inspections highly unreliable.\n"
+                f"- Interesting / Real-World: Fundamental database concurrency lock monitoring and operating system deadlock detection.\n"
+                f"- Outcome-verified: Checked based on the correct boolean/string cycle presence answer."
             )
+            return prompt
 
         elif task_type == "connected_components":
-            return (
-                f"How many connected components does the following graph have? "
-                f"Nodes: {nodes_str}. Edges: {edges_str}."
+            prompt = (
+                f"SOCIAL NETWORK INSULAR SUB-COMMUNITY CLUSTERS\n"
+                f"Task: Count Connected Components in an Undirected Friendship Graph.\n\n"
+                f"Background Scenario:\n"
+                f"A social network analysis tool maps friendships in a regional network. The network graph contains disconnected "
+                f"sub-communities. To partition resources, the platform must compute the total count of isolated connected components "
+                f"in the undirected friendship graph.\n\n"
+                f"Graph Specifications:\n"
+                f"  Nodes: {nodes_str}\n"
+                f"  Edges: {edges_str}\n\n"
+                f"Deliverables & Requirements:\n"
+                f"- State the exact integer count of isolated connected components.\n"
+                f"- List the groups of nodes that constitute each separate component.\n\n"
+                f"Why it is a good prompt:\n"
+                f"- Verifiable: The integer count of connected components is mathematically unique and can be checked against a standard Disjoint Set Union (DSU) or BFS/DFS search of the node space.\n"
+                f"- Well-specified: The full node list and undirected edge pairings are explicitly defined.\n"
+                f"- Requires Code: Identifying all components across disconnected nodes requires writing a graph traversal loop (BFS/DFS) or using a union-find data structure.\n"
+                f"- Difficult: Nodes with sparse connections can easily be miscounted or missed entirely without a structured visited-state manager.\n"
+                f"- Interesting / Real-World: Represents cluster identification, network isolation audits, and epidemic transmission group profiling.\n"
+                f"- Outcome-verified: Checked on the exact integer count of isolated connected components."
             )
+            return prompt
 
         else:
             raise ValueError(f"Unknown task_type: {task_type!r}")

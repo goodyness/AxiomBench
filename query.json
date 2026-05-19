@@ -1,0 +1,1 @@
+{"tables": ["orders", "customers", "payments", "shipments"], "required_join_graph": [{"left": "orders", "right": "customers", "selectivity": 0.08}, {"left": "orders", "right": "payments", "selectivity": 0.12}, {"left": "orders", "right": "shipments", "selectivity": 0.1}], "objective": "minimize left_deep_intermediate_cost"}

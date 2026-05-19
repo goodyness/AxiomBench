@@ -1,0 +1,1 @@
+{"entry": "main", "instructions": [{"id": "i1", "op": "const", "dest": "r1", "value": 6}, {"id": "i2", "op": "const", "dest": "r2", "value": 8}, {"id": "i3", "op": "add", "dest": "r3", "args": ["r1", "r2"]}, {"id": "i4", "op": "const", "dest": "dead", "value": 50}, {"id": "i5", "op": "sub", "dest": "r4", "args": ["r3", "r1"]}, {"id": "i6", "op": "ret", "args": ["r4"]}]}

@@ -330,6 +330,16 @@ def compute_difficulty(
         except Exception:
             return 5
 
+    # ------------------------------------------------------------------
+    # Deep domains — chemistry / polymorph / CS / engineering
+    # ------------------------------------------------------------------
+    if category in {"chemistry", "polymorph", "computer_science", "engineering"}:
+        try:
+            base = int(difficulty_inputs.get("base_difficulty", 9))
+            return max(1, min(10, base))
+        except Exception:
+            return 9
+
     # Fallback for unknown categories
     return 5
 
@@ -480,16 +490,29 @@ def run_pipeline(
         )
         return None
 
+    # Reject tasks with empty solution sets (no valid answers — unsolvable)
+    if isinstance(solver_answer, (list, tuple)) and len(solver_answer) == 0:
+        logger.log_rejection(
+            category=category,
+            reason="empty_solution_set",
+            internal_structure={
+                "structure_type": type(structure).__name__,
+                "note": "Solver returned zero valid solutions — task has no answer",
+            },
+        )
+        return None
+
     # ------------------------------------------------------------------
     # Stage 4: Score difficulty
     # ------------------------------------------------------------------
     difficulty = compute_difficulty(generator, structure, solver_answer, scorer)
 
     # ------------------------------------------------------------------
-    # Stage 5: Render prompt
+    # Stage 5: Render prompt and reference code
     # ------------------------------------------------------------------
     try:
         prompt = generator.render_prompt(structure)
+        reference_code = generator.render_reference_code(structure)
     except Exception as exc:
         logger.log_exception(
             module=type(generator).__name__,
@@ -505,9 +528,6 @@ def run_pipeline(
     if recompute_difficulty:
         difficulty = compute_difficulty(generator, structure, solver_answer, scorer)
 
-    # ------------------------------------------------------------------
-    # Stage 7: Construct Task (Pydantic validation)
-    # ------------------------------------------------------------------
     # ------------------------------------------------------------------
     # Stage 7: Construct Task (Pydantic validation)
     # ------------------------------------------------------------------
@@ -588,15 +608,19 @@ def run_pipeline(
             ]
         elif pattern == "custom_vm":
             n = params.get("n", 6)
-            seq = [n]
-            val = n
-            while val != 1:
-                if val % 2 == 0:
-                    val = val // 2
-                else:
-                    val = 3 * val + 1
-                seq.append(val)
-            steps_text = " -> ".join(map(str, seq))
+            trap_active = params.get("trap_active", False)
+            if trap_active:
+                steps_text = f"Infinite loop detected for input R3 = {n} due to injected loop trap."
+            else:
+                seq = [n]
+                val = n
+                while val != 1:
+                    if val % 2 == 0:
+                        val = val // 2
+                    else:
+                        val = 3 * val + 1
+                    seq.append(val)
+                steps_text = " -> ".join(map(str, seq))
             reasoning = [
                 "Decoded instruction set for custom Register Virtual Machine (registers: R0, R1, R2, R3, R4).",
                 f"Initial state: input value loaded into R3 = {n}, accumulator register R1 = 0.",
@@ -606,13 +630,33 @@ def run_pipeline(
             ]
         elif pattern == "stack_vm":
             n = params.get("n", 3)
+            trap_active = params.get("trap_active", False)
+            if trap_active:
+                reasoning = [
+                    "Decoded instruction set for custom Stack Virtual Machine (data stack, return address call stack).",
+                    f"Initial state: source parameter loaded onto data stack: [{n}].",
+                    "Virtual Machine assembly instructions contain an infinite recursion trap.",
+                    "The program bypasses the terminal base case check, leading to infinite recursion.",
+                    f"Final output stack state matches: {solver_answer}."
+                ]
+            else:
+                reasoning = [
+                    "Decoded instruction set for custom Stack Virtual Machine (data stack, return address call stack).",
+                    f"Initial state: source parameter loaded onto data stack: [{n}].",
+                    "Virtual Machine assembly instructions implement a recursive range-sum subroutine `f(x) = x + f(x-1)`.",
+                    f"Traced call stack recursion depth levels for x from {n} down to 1.",
+                    "Terminal evaluation pops recursive frames and computes summation result.",
+                    f"Final output stack state matches: {solver_answer}."
+                ]
+        elif pattern == "cpp_pointers":
+            data = params.get("data", [])
+            op1 = params.get("op1_add", 1)
+            op2 = params.get("op2_sub", 1)
             reasoning = [
-                "Decoded instruction set for custom Stack Virtual Machine (data stack, return address call stack).",
-                f"Initial state: source parameter loaded onto data stack: [{n}].",
-                "Virtual Machine assembly instructions implement a recursive range-sum subroutine `f(x) = x + f(x-1)`.",
-                f"Traced call stack recursion depth levels for x from {n} down to 1.",
-                "Terminal evaluation pops recursive frames and computes summation result.",
-                f"Final output stack state matches: {solver_answer}."
+                f"Decoded C++ program simulating pointer operations on a vector of size {len(data)}: {data}.",
+                f"Pointers ptr1 and ptr2 initialized to the start and end of the vector respectively.",
+                f"Loop transitions execute: incrementing ptr1 by {op1} on even values, decrementing ptr2 by {op2} on odd values.",
+                f"Analysis shows the execution outcome is: {solver_answer}."
             ]
     elif category == "logic":
         entities = getattr(structure, "entities", [])
@@ -644,13 +688,19 @@ def run_pipeline(
             category=category,  # type: ignore[arg-type]
             difficulty=difficulty,
             prompt=prompt,
+            reference_code=reference_code,
+            language=getattr(structure, "language", "python"),
+            assets=getattr(structure, "assets", None),
             golden_response=GoldenResponse(
                 answer=str(solver_answer),
                 reasoning=reasoning,
             ),
             verification=Verification(
                 method="solver_verification",
-                metadata={"generation_method": generation_method},
+                metadata={
+                    "generation_method": generation_method,
+                    **getattr(structure, "params", {}),
+                },
             ),
         )
     except ValidationError as exc:
@@ -675,3 +725,123 @@ def run_pipeline(
     # ------------------------------------------------------------------
     logger.log_acceptance(task)
     return task
+
+
+def run_pipeline_with_export(
+    generator: BaseGenerator,
+    solver: BaseSolver,
+    verifier: BaseVerifier,
+    scorer: DifficultyScorerProtocol,
+    logger: StructuredLogger,
+    params: dict,
+    generation_method: str = "standard",
+    recompute_difficulty: bool = False,
+    datasets_dir: str = "datasets",
+    author_name: str = "AxiomBench Engine",
+    author_email: str = "axiombench@local",
+) -> tuple[Task | None, str | None]:
+    """Run the full pipeline AND export the task to a Terminal Bench folder.
+
+    Returns:
+        (task, folder_path) on success, or (None, None) on failure.
+    """
+    from axiombench.export.task_folder_exporter import TaskFolderExporter
+
+    # We need to capture the structure for the folder export.
+    # Run the pipeline stages manually to get both task and structure.
+    category: str = getattr(generator, "category", "unknown")
+
+    (
+        SolverTimeoutError,
+        SolverMemoryError,
+        SolverRuntimeError,
+        InfeasibleError,
+    ) = _get_solver_exceptions()
+
+    try:
+        structure = generator.generate_structure(**params)
+    except Exception as exc:
+        logger.log_exception(module=type(generator).__name__, exc=exc)
+        return None, None
+
+    try:
+        solver_answer = solver.solve(structure)
+    except SandboxUnavailableError:
+        raise
+    except Exception as exc:
+        if SolverTimeoutError is not None and isinstance(exc, SolverTimeoutError):
+            logger.log_rejection(category=category, reason="solver_timeout",
+                                 internal_structure={"structure_type": type(structure).__name__})
+        elif SolverMemoryError is not None and isinstance(exc, SolverMemoryError):
+            logger.log_rejection(category=category, reason="solver_memory_limit",
+                                 internal_structure={"structure_type": type(structure).__name__})
+        elif SolverRuntimeError is not None and isinstance(exc, SolverRuntimeError):
+            logger.log_rejection(category=category, reason="solver_runtime_error",
+                                 internal_structure={"structure_type": type(structure).__name__})
+        elif InfeasibleError is not None and isinstance(exc, InfeasibleError):
+            logger.log_rejection(category=category, reason="infeasible",
+                                 internal_structure={"structure_type": type(structure).__name__})
+        else:
+            logger.log_exception(module=type(solver).__name__, exc=exc)
+        return None, None
+
+    try:
+        verified = verifier.verify(structure, solver_answer)
+    except Exception as exc:
+        logger.log_exception(module=type(verifier).__name__, exc=exc)
+        return None, None
+
+    if not verified:
+        logger.log_rejection(category=category, reason="verifier_mismatch",
+                             internal_structure={"structure_type": type(structure).__name__,
+                                                 "solver_answer": str(solver_answer)})
+        return None, None
+
+    difficulty = compute_difficulty(generator, structure, solver_answer, scorer)
+
+    try:
+        prompt = generator.render_prompt(structure)
+        reference_code = generator.render_reference_code(structure)
+    except Exception as exc:
+        logger.log_exception(module=type(generator).__name__, exc=exc)
+        return None, None
+
+    if recompute_difficulty:
+        difficulty = compute_difficulty(generator, structure, solver_answer, scorer)
+
+    try:
+        task = Task(
+            id=str(uuid.uuid4()),
+            category=category,
+            difficulty=difficulty,
+            prompt=prompt,
+            reference_code=reference_code,
+            language=getattr(structure, "language", "python"),
+            assets=getattr(structure, "assets", None),
+            golden_response=GoldenResponse(
+                answer=str(solver_answer),
+                reasoning=["Computed by solver."],
+            ),
+            verification=Verification(
+                method="solver_verification",
+                metadata={"generation_method": generation_method},
+            ),
+        )
+    except Exception as exc:
+        logger.log_exception(module="orchestrator", exc=exc)
+        return None, None
+
+    logger.log_acceptance(task)
+
+    # Export to folder
+    try:
+        exporter = TaskFolderExporter(
+            datasets_dir=datasets_dir,
+            author_name=author_name,
+            author_email=author_email,
+        )
+        folder = exporter.export(task, structure=structure, solver_answer=solver_answer)
+        return task, str(folder)
+    except Exception as exc:
+        logger.log_exception(module="task_folder_exporter", exc=exc)
+        return task, None

@@ -290,26 +290,78 @@ class ConstraintGenerator(BaseGenerator):
         problem_type = structure.problem_type
 
         if problem_type == "worker_scheduling":
-            return (
-                f"Schedule {p['num_workers']} workers over {p['num_days']} days "
-                f"with {p['num_shifts']} shifts per day, ensuring each shift is "
-                f"covered by exactly one worker and no worker works more than one "
-                f"shift per day. Find a valid schedule."
+            prompt = (
+                f"HOSPITAL STAFFING SHIFT OPTIMIZATION\n"
+                f"Task: Schedule Workers to Shifts under Safety and Uniqueness Constraints.\n\n"
+                f"Background Scenario:\n"
+                f"A regional emergency medical center must design an optimal staffing schedule for its resident doctors. "
+                f"A set of {p['num_workers']} workers must be scheduled across {p['num_days']} days with {p['num_shifts']} shifts per day, "
+                f"ensuring each shift is covered by exactly one worker and no worker works more than one shift per day to prevent exhaustion. "
+                f"Find a valid schedule that satisfies all safety interlocks.\n\n"
+                f"Deliverables & Requirements:\n"
+                f"- State a valid schedule assigning worker IDs to shifts.\n"
+                f"- Confirm that each shift has exactly one worker.\n"
+                f"- Verify that no worker works more than one shift per day.\n\n"
+                f"Why this prompt is hard:\n"
+                f"The difficulty is the all-at-once feasibility interaction: every shift must be covered exactly once while daily worker limits create a tight combinatorial search space that invalidates many locally plausible schedules.\n\n"
+                f"Why it is a good prompt:\n"
+                f"- Verifiable: A proposed schedule can be verified in O(N*D*S) time by checking worker uniqueness per shift and maximum daily hours per worker.\n"
+                f"- Well-specified: The number of workers, days, and shifts are explicitly fixed, and constraints are formally defined.\n"
+                f"- Requires Code: Solving multi-day constraint satisfaction problems (CSPs) requires boolean satisfiability or constraint programming solvers (e.g., OR-Tools) to explore the large combinatorial state space.\n"
+                f"- Difficult: Staffing scheduling exhibits tight interlocks where daily and weekly constraints conflict, pruning the viable state space and causing solver backtracking.\n"
+                f"- Interesting / Real-World: Simulates real-world workforce management and safety scheduling in health care and manufacturing.\n"
+                f"- Outcome-verified: Validated against the constraints of shift coverage and daily worker limits."
             )
+            return prompt
 
         elif problem_type == "resource_allocation":
-            return (
-                f"Assign {p['num_items']} items with weights {p['weights']} to "
-                f"{p['num_bins']} bins, each with capacity {p['capacity']}. "
-                f"Find a valid assignment where no bin exceeds its capacity."
+            prompt = (
+                f"CLOUD MICROSERVICE HYPERVISOR PROVISIONING\n"
+                f"Task: Bin-Pack Container Weights into Capacity-Bounded Nodes.\n\n"
+                f"Background Scenario:\n"
+                f"A cloud virtualization engine must allocate {p['num_items']} running microservice containers (each with a specific "
+                f"memory weight) to {p['num_bins']} physical hypervisor host nodes. Each hypervisor has a fixed RAM capacity of {p['capacity']}. "
+                f"Find a valid container-to-host allocation where no hypervisor exceeds its capacity.\n\n"
+                f"Items and weights to allocate: {p['weights']}\n\n"
+                f"Deliverables & Requirements:\n"
+                f"- Provide a valid assignment mapping each container to a bin.\n"
+                f"- Verify that no bin's cumulative weight exceeds the node capacity of {p['capacity']}.\n\n"
+                f"Why this prompt is hard:\n"
+                f"The difficulty is combinatorial packing under exact capacity constraints: greedy placements can easily block later heavy items, so the solver must reason over the global assignment rather than local fit.\n\n"
+                f"Why it is a good prompt:\n"
+                f"- Verifiable: The allocation of container IDs to bin IDs can be validated in linear time by summing the weights per bin and comparing with the capacity.\n"
+                f"- Well-specified: All items, their exact weights, the count of bins, and the bin capacity are defined.\n"
+                f"- Requires Code: Bin-packing is an NP-hard optimization problem; finding a valid allocation without code for large item counts is computationally impractical.\n"
+                f"- Difficult: Item weights and bin capacities create combinatorial boundaries where minor changes in assignment lead to bin overflows, requiring integer linear programming or backtracking search.\n"
+                f"- Interesting / Real-World: Direct mapping to cloud computing virtualization, container scheduling, cargo container loading, and industrial materials cutting.\n"
+                f"- Outcome-verified: Checked by confirming all items are assigned exactly once and no bin capacities are violated."
             )
+            return prompt
 
         elif problem_type == "assignment":
-            return (
-                f"Assign {p['num_agents']} agents to {p['num_tasks']} tasks "
-                f"(one-to-one) to minimize total cost. "
-                f"Cost matrix: {p['costs']}. Find the optimal assignment."
+            prompt = (
+                f"FREIGHT DISTRIBUTOR JOB DISPATCHING\n"
+                f"Task: Solve the Bipartite Assignment Problem to Minimize Fleet Cost.\n\n"
+                f"Background Scenario:\n"
+                f"A logistics fleet dispatch engine must assign {p['num_agents']} commercial freight transport agents to {p['num_tasks']} "
+                f"distinct delivery routes (one-to-one mapping). Each agent has a unique cost profile (in fuel units or hours) associated with each "
+                f"route, as specified in the cost matrix. Find the optimal assignment that minimizes the total aggregate transportation cost.\n\n"
+                f"Cost Matrix (rows represent agents, columns represent tasks):\n"
+                f"{p['costs']}\n\n"
+                f"Deliverables & Requirements:\n"
+                f"- Provide the optimal one-to-one mapping of agents to tasks.\n"
+                f"- Calculate and state the minimum total aggregate cost.\n\n"
+                f"Why this prompt is hard:\n"
+                f"The difficulty is proving global optimality across all one-to-one matchings; a low-cost local pairing can force expensive downstream assignments, so exhaustive search or an assignment algorithm is needed.\n\n"
+                f"Why it is a good prompt:\n"
+                f"- Verifiable: The assignment is verified by checking that the agent-to-task mapping is one-to-one and that the total cost matches the minimum computed cost.\n"
+                f"- Well-specified: The cost matrix, agent count, and task count are explicitly detailed in a complete square matrix.\n"
+                f"- Requires Code: Finding the absolute minimum assignment among N! combinations requires implementing the Hungarian (Kuhn-Munkres) algorithm or invoking a linear solver.\n"
+                f"- Difficult: A local greedy search quickly gets stuck in sub-optimal solutions; proving global optimality requires full dual-variable matching.\n"
+                f"- Interesting / Real-World: Simulates job scheduling, vehicle routing, and resource allocation problems in global supply chains.\n"
+                f"- Outcome-verified: Validated by confirming the one-to-one assignment achieves the mathematically minimal cost."
             )
+            return prompt
 
         else:
             raise ValueError(f"Unknown problem_type: {problem_type!r}")

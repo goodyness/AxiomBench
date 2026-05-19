@@ -22,7 +22,17 @@ from typing import Optional
 # ---------------------------------------------------------------------------
 from axiombench.config import settings
 
-VALID_CATEGORIES = ("logic", "math", "coding", "constraint", "graph")
+VALID_CATEGORIES = (
+    "logic",
+    "math",
+    "coding",
+    "constraint",
+    "graph",
+    "chemistry",
+    "polymorph",
+    "computer_science",
+    "engineering",
+)
 ALL_CATEGORIES = "all"
 COUNT_MIN = 1
 COUNT_MAX = settings.cli.count_max
@@ -141,24 +151,31 @@ def _build_domain_registry(sandbox=None):
     from axiombench.generators.coding_generator import CodingGenerator
     from axiombench.generators.constraint_generator import ConstraintGenerator
     from axiombench.generators.graph_generator import GraphGenerator
+    from axiombench.generators.deep_engineering_generator import DeepEngineeringGenerator
 
     from axiombench.solvers.logic_solver import LogicSolver
     from axiombench.solvers.math_solver import MathSolver
     from axiombench.solvers.coding_solver import CodingSolver
     from axiombench.solvers.constraint_solver import ConstraintSolver
     from axiombench.solvers.graph_solver import GraphSolver
+    from axiombench.solvers.deep_engineering_solver import DeepEngineeringSolver
 
     from axiombench.verifiers.logic_verifier import LogicVerifier
     from axiombench.verifiers.math_verifier import MathVerifier
     from axiombench.verifiers.coding_verifier import CodingVerifier
     from axiombench.verifiers.constraint_verifier import ConstraintVerifier
     from axiombench.verifiers.graph_verifier import GraphVerifier
+    from axiombench.verifiers.deep_engineering_verifier import DeepEngineeringVerifier
 
     registry = {
         "logic": (LogicGenerator(), LogicSolver(), LogicVerifier()),
         "math": (MathGenerator(), MathSolver(), MathVerifier()),
         "constraint": (ConstraintGenerator(), ConstraintSolver(), ConstraintVerifier()),
         "graph": (GraphGenerator(), GraphSolver(), GraphVerifier()),
+        "chemistry": (DeepEngineeringGenerator("chemistry"), DeepEngineeringSolver(), DeepEngineeringVerifier()),
+        "polymorph": (DeepEngineeringGenerator("polymorph"), DeepEngineeringSolver(), DeepEngineeringVerifier()),
+        "computer_science": (DeepEngineeringGenerator("computer_science"), DeepEngineeringSolver(), DeepEngineeringVerifier()),
+        "engineering": (DeepEngineeringGenerator("engineering"), DeepEngineeringSolver(), DeepEngineeringVerifier()),
     }
 
     if sandbox is not None:
@@ -382,6 +399,19 @@ def main(argv=None) -> int:
                 )
             except Exception as exc:
                 logger.log_exception(module="main", exc=exc)
+
+            # Also export each task to its own folder (Terminal Bench format)
+            try:
+                from axiombench.export.task_folder_exporter import TaskFolderExporter
+                folder_exporter = TaskFolderExporter(
+                    datasets_dir=str(datasets_dir),
+                    author_name="AxiomBench Engine",
+                    author_email="axiombench@local",
+                )
+                for task in generated_for_category:
+                    folder_exporter.export(task)
+            except Exception as exc:
+                logger.log_exception(module="main_folder_export", exc=exc)
 
     # ------------------------------------------------------------------
     # Summary

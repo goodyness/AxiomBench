@@ -1,0 +1,1 @@
+{"quorum": 3, "repair_rule": "keep contiguous entries with identical (term, command) on quorum replicas"}

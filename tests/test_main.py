@@ -202,6 +202,9 @@ class TestBuildParser:
 
     def test_all_valid_categories_accepted(self):
         parser = build_parser()
-        for cat in ("logic", "math", "coding", "constraint", "graph", "all"):
+        for cat in (
+            "logic", "math", "coding", "constraint", "graph",
+            "chemistry", "polymorph", "computer_science", "engineering", "all",
+        ):
             args = parser.parse_args(["--category", cat, "--count", "1"])
             assert args.category == cat

@@ -1,0 +1,14 @@
+{"event_id": "c1", "type": "click", "user_id": "u3", "ts": 1040, "campaign": "beta", "arrival_seq": 0}
+{"event_id": "p4", "type": "purchase", "user_id": "u2", "ts": 1162, "amount": 88, "arrival_seq": 1}
+{"event_id": "c0", "type": "click", "user_id": "u2", "ts": 1011, "campaign": "gamma", "arrival_seq": 2}
+{"event_id": "c4", "type": "click", "user_id": "u2", "ts": 1119, "campaign": "alpha", "arrival_seq": 3}
+{"event_id": "p7", "type": "purchase", "user_id": "u1", "ts": 1196, "amount": 117, "arrival_seq": 4}
+{"event_id": "c6", "type": "click", "user_id": "u4", "ts": 1128, "campaign": "gamma", "arrival_seq": 5}
+{"event_id": "p2", "type": "purchase", "user_id": "u3", "ts": 1108, "amount": 99, "arrival_seq": 6}
+{"event_id": "p5", "type": "purchase", "user_id": "u1", "ts": 1227, "amount": 64, "arrival_seq": 7}
+{"event_id": "c7", "type": "click", "user_id": "u1", "ts": 1180, "campaign": "alpha", "arrival_seq": 8}
+{"event_id": "c2", "type": "click", "user_id": "u3", "ts": 1068, "campaign": "beta", "arrival_seq": 9}
+{"event_id": "p3", "type": "purchase", "user_id": "u2", "ts": 1119, "amount": 149, "arrival_seq": 10}
+{"event_id": "c5", "type": "click", "user_id": "u1", "ts": 1159, "campaign": "beta", "arrival_seq": 11}
+{"event_id": "p1", "type": "purchase", "user_id": "u3", "ts": 1067, "amount": 156, "arrival_seq": 12}
+{"event_id": "c3", "type": "click", "user_id": "u2", "ts": 1095, "campaign": "beta", "arrival_seq": 13}

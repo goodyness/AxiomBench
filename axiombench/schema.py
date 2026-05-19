@@ -22,9 +22,22 @@ class Verification(BaseModel):
 
 class Task(BaseModel):
     id: str = Field(min_length=1)
-    category: Literal["logic", "math", "coding", "constraint", "graph"]
+    category: Literal[
+        "logic",
+        "math",
+        "coding",
+        "constraint",
+        "graph",
+        "chemistry",
+        "polymorph",
+        "computer_science",
+        "engineering",
+    ]
     difficulty: int = Field(ge=1, le=100)
-    prompt: str = Field(min_length=1, max_length=4000)
+    prompt: str = Field(min_length=1, max_length=12000)
+    reference_code: str | None = None
+    language: str = "python"
+    assets: dict[str, str] | None = None
     golden_response: GoldenResponse
     verification: Verification
 

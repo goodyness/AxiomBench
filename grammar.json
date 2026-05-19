@@ -1,0 +1,1 @@
+{"precedence": {"+": 1, "*": 2}, "associativity": {"+": "left", "*": "left"}, "node_format": "{op,left,right} or {num}"}
